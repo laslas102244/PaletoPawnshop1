@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v14</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v15</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -271,7 +271,6 @@
           <div class="seg">
             <button type="button" class="${cashType === "ind" ? "on" : ""}" data-type="ind">Salg – vi sælger (penge ind, −lager)</button>
             <button type="button" class="${cashType === "ud" ? "on" : ""}" data-type="ud">Køb – vi køber (penge ud, +lager)</button>
-            <button type="button" class="${cashType === "jewel" ? "on" : ""}" data-type="jewel">Køb af smykker (kunden får ${Math.round(JEWEL_PCT * 100)}%)</button>
           </div>
           <div id="itemsPart">
             <div id="chips" class="chips">${chips(cats, cat, "cat")}</div>
@@ -284,20 +283,21 @@
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
           <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
           <button type="button" id="savebtn" data-save-cart></button>
+          <div id="jewelCard" style="margin-top:16px;padding-top:14px;border-top:1px solid #eee">
+            <div class="sumline"><span><b>Køb af smykker</b></span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
+            <div style="padding:10px 0">
+              <small class="muted">Hvad vi får for smykkerne (kr.)</small><br>
+              <input id="jval" type="number" min="0" step="0.01" placeholder="Værdi i kr." style="width:200px">
+            </div>
+            <div class="stats3" style="margin-bottom:10px">
+              <div><small>Kunden får (${Math.round(JEWEL_PCT * 100)}%)</small><b id="jcust" style="color:#b42318;font-size:24px">0 kr</b></div>
+              <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
+            </div>
+            <input id="jdesc" class="search" placeholder="Beskrivelse, fx 2 guldringe (valgfri)" maxlength="300">
+            <button type="button" data-save-jewel>Gennemfør køb af smykker</button>
+          </div>
         </section>
-        <section class="card hidden" id="jewelCard">
-          <div class="sumline"><span>Køb af smykker</span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
-          <div style="padding:10px 0">
-            <small class="muted">Hvad vi får for smykkerne (kr.)</small><br>
-            <input id="jval" type="number" min="0" step="0.01" placeholder="Værdi i kr." style="width:200px">
-          </div>
-          <div class="stats3" style="margin-bottom:10px">
-            <div><small>Kunden får (${Math.round(JEWEL_PCT * 100)}%)</small><b id="jcust" style="color:#b42318;font-size:24px">0 kr</b></div>
-            <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
-          </div>
-          <input id="jdesc" class="search" placeholder="Beskrivelse, fx 2 guldringe (valgfri)" maxlength="300">
-          <button type="button" data-save-jewel>Gennemfør køb af smykker</button>
-        </section>` +
+` +
         statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
         card("", table(["Tid", "Af", "Type", "Indhold"], entries.slice(0, 100).map(e => [
           dt(e.created_at),
@@ -305,14 +305,6 @@
           { html: typeLabel(e.type) },
           { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
         ])));
-    }
-
-    // Viser enten varer + kurv (Salg/Køb) eller smykkeformularen
-    function applyMode() {
-      const j = cashType === "jewel";
-      byId("itemsPart")?.classList.toggle("hidden", j);
-      byId("cartCard")?.classList.toggle("hidden", j);
-      byId("jewelCard")?.classList.toggle("hidden", !j);
     }
 
     function updJewel() {
@@ -549,7 +541,7 @@
 
         out.innerHTML = html;
         loadBalance();
-        if (tab === "Ind/ud") { drawTiles(); drawCart(); applyMode(); }
+        if (tab === "Ind/ud") { drawTiles(); drawCart(); }
         if (tab === "Lager") applyLagerFilter();
       } catch (err) {
         out.innerHTML = card("Noget gik galt", `<p>${esc(err.message || err)}</p>
@@ -610,7 +602,7 @@
       if (ds.type) {
         cashType = ds.type; cart = {};
         b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-        drawTiles(); drawCart(); applyMode();
+        drawTiles(); drawCart();
       }
       if (ds.cat) {
         cat = ds.cat;
