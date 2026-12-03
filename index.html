@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paleto Pawnshop</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; background: #f7f6f2; color: #172033; font: 15px Arial, sans-serif; }
+    input, button, select { font: inherit; padding: 8px 11px; border: 1px solid #e5e2dc; border-radius: 7px; background: #fff; color: inherit; }
+    input:disabled { background: #faf9f6; color: #8a93a3; }
+    button { cursor: pointer; background: #b8860b; color: #fff; border: 0; font-weight: 600; }
+    button.ghost { background: #fff; color: #172033; border: 1px solid #e5e2dc; font-weight: 400; }
+    button.danger { background: #fff; color: #b42318; border: 1px solid #e5e2dc; font-weight: 400; }
+    button.sm { padding: 2px 9px; }
+
+    #auth { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+    .login-box { width: min(100%, 300px); padding: 14px; background: #fff; border: 1px solid #e8e5df; border-radius: 9px; }
+    .login-box h2 { margin: 0 0 12px; font-size: 16px; color: #b8860b; }
+    .login-box h2 b { color: #172033; }
+    #login { display: grid; gap: 6px; }
+    #login label { margin-top: 3px; color: #666; font-size: 11px; }
+    #login input { width: 100%; font-size: 13px; }
+    #login button { width: 100%; margin-top: 4px; }
+    .login-box small { display: block; margin-top: 10px; color: #777; font-size: 10px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #e8e5df; }
+    .topbar h1 { margin: 0; font-size: 19px; color: #b8860b; }
+    .topbar h1 b { color: #172033; }
+    .meta { display: flex; align-items: center; gap: 12px; color: #667085; font-size: 13px; }
+    .app-shell { padding: 0 16px 40px; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+    nav button { background: #fff; color: #172033; border: 1px solid #e5e2dc; font-weight: 400; }
+    nav button.active { background: #b8860b; color: #fff; border-color: #b8860b; font-weight: 600; }
+    #content { max-width: 970px; margin: 0 auto; }
+
+    .card { overflow-x: auto; margin: 0 0 14px; padding: 14px; background: #fff; border: 1px solid #ece9e3; border-radius: 10px; }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .seg button { padding: 11px; background: #fff; color: #172033; border: 1px solid #e5e2dc; font-weight: 400; }
+    .seg button.on { background: #b8860b; color: #fff; border-color: #b8860b; font-weight: 600; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+    .chip { background: #fff; color: #172033; border: 1px solid #e5e2dc; white-space: nowrap; font-weight: 400; }
+    .chip.on { background: #b8860b; color: #fff; border-color: #b8860b; font-weight: 600; }
+    .search { width: 100%; margin-bottom: 10px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; max-height: 270px; overflow: auto; padding-right: 4px; }
+    .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 10px; text-align: left; background: #fff; color: #172033; border: 1px solid #e5e2dc; border-radius: 6px; font-weight: 400; }
+    .tile span { font-size: 12px; color: #667085; }
+    .qty { width: 80px; padding: 5px 8px; text-align: center; font-weight: 700; }
+
+    .sumline { display: flex; justify-content: space-between; padding-bottom: 8px; border-bottom: 2px solid #b8860b; }
+    .pay { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; }
+    .big { font-size: 24px; font-weight: 700; color: #1a7f37; }
+    .stats3 { display: flex; flex-wrap: wrap; gap: 44px; }
+    .stats3 small { display: block; margin-bottom: 4px; color: #667085; font-size: 12px; }
+    .stats3 b { font-size: 17px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { color: #667085; font-size: 12px; font-weight: 700; }
+    th, td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; vertical-align: middle; }
+    td.name { font-weight: 700; }
+    tr.cat td { background: #f3efe6; color: #b8860b; font-weight: 700; }
+    .n { width: 78px; padding: 7px 9px; }
+    .fl { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+    .fl input { padding: 0; }
+    .muted { color: #667085; }
+    .note { margin: 10px 0 0; color: #667085; font-size: 13px; }
+    .pos { color: #1a7f37; font-weight: 600; }
+    .neg { color: #c0392b; font-weight: 600; }
+    .hidden { display: none !important; }
+
+    #message { position: fixed; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); padding: 10px 14px; white-space: pre-wrap; background: #fff; border-radius: 6px; box-shadow: 0 2px 8px #0002; }
+    #message:empty { display: none; }
+    #message.error { color: #a11; }
+    #message.success { color: #176b37; }
+  </style>
+</head>
+<body>
+  <div id="message" role="status"></div>
+
+  <section id="auth">
+    <div class="login-box">
+      <h2>◆ Paleto <b>Pawnshop</b></h2>
+      <form id="login">
+        <label for="email">Brugernavn</label>
+        <input id="email" type="text" placeholder="Brugernavn" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="password">Adgangskode</label>
+        <input id="password" type="password" placeholder="Adgangskode" autocomplete="current-password" required>
+        <button type="submit">Log ind</button>
+      </form>
+      <small>Kun for ansatte.</small>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <header class="topbar">
+      <h1>◆ Paleto <b>Pawnshop</b></h1>
+      <div class="meta">
+        <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
+        <span id="who"></span>
+        <button id="logout" class="ghost" type="button">Log ud</button>
+      </div>
+    </header>
+    <div class="app-shell">
+      <nav id="tabs"></nav>
+      <main id="content"></main>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // OBS: Indsæt URL og nøgle fra dit eget Supabase-projekt til Paleto Pawnshop
+    const SUPABASE_URL = "https://qqlbffbnkpcjszmafgjs.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_t8llyFy-Y7RazSE8Os1ODQ_4iO91Kks";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const tabs = ["Ind/ud", "Handler", "Lager", "Ansatte"];
+    let me = null, profile = null, currentTab = "Ind/ud", startCounter = 0;
+    let stockCache = [], cart = {}, cashType = "ind", cat = "Alle", lcat = "Alle", hType = "alle";
+
+    // Varer: [navn, kategori, købspris, salgspris, B=Vi køber / S=Vi sælger]
+    const SEED_ITEMS = [
+      ["Bagpanel", "Elektronik", 500, 500, "B"], ["Dekrypteringsenhed", "Elektronik", 200, 200, "B"], ["Kabler", "Elektronik", 700, 700, "B"], ["KryptaNode Modul", "Elektronik", 1250, 5000, "S"], ["Xeltrix Enhed", "Elektronik", 1250, 5000, "S"], ["SFruit S420", "Elektronik", 7500, 24500, "BS"], ["Ødelagt Vinkelsliber", "Elektronik", 350, 455, "B"], ["Slagboremaskine", "Elektronik", 3000, 8500, "BS"], ["Rød USB", "Elektronik", 25000, 40000, "BS"], ["Blå USB", "Elektronik", 35000, 45500, "BS"], ["Grøn USB", "Elektronik", 40000, 52000, "BS"], ["Vinkelsliber", "Elektronik", 0, 12000, "S"], ["Gul boremaskine", "Elektronik", 0, 7500, "S"], ["Ordrelister M/ Materialer", "Elektronik", 0, 250, "S"], ["Ordrelister U/ Materialer", "Elektronik", 0, 500, "S"],
+      ["Normal Lockpick", "Lockpicks", 400, 1000, "S"], ["Advanced Lockpick", "Lockpicks", 250, 5000, "S"],
+      ["C4", "Andet", 50000, 70000, "BS"], ["Bandage", "Andet", 200, 1500, "S"], ["Sportstaske", "Andet", 500, 10000, "BS"], ["Nummerplade", "Andet", 4500, 10000, "BS"], ["Stofsæk", "Andet", 15, 20, "B"], ["Strips", "Andet", 15, 20, "BS"], ["Lighter", "Andet", 15, 20, "B"], ["Skruetrækkersæt", "Andet", 0, 15000, "S"], ["Tablet", "Andet", 0, 17000, "S"], ["Nexdrive USB", "Andet", 0, 7000, "S"], ["A Kontrakt", "Andet", 50000, 150000, "B"], ["B Kontrakt", "Andet", 1000, 12500, "BS"],
+      ["Gummi", "Materialer", 120, 155, "B"], ["Stål", "Materialer", 150, 195, "B"], ["Glas", "Materialer", 120, 155, "B"], ["Metalskrot", "Materialer", 110, 145, "B"], ["Elektronik", "Materialer", 100, 130, "B"], ["Tekstil", "Materialer", 50, 65, "B"], ["Træ", "Materialer", 20, 25, "B"], ["Aluminium", "Materialer", 110, 145, "B"], ["Plastik", "Materialer", 110, 145, "B"], ["Kobber", "Materialer", 120, 155, "B"], ["Genbrugsmaterialer", "Materialer", 350, 455, "B"], ["guld spaydåse", "Materialer", 0, 0, "BS"],
+      ["Raf. Gummi", "Raffinerede materialer", 1200, 1560, "B"], ["Raf. Stål", "Raffinerede materialer", 1500, 1950, "B"], ["Raf. Glas", "Raffinerede materialer", 600, 780, "B"], ["Raf. Metal", "Raffinerede materialer", 1000, 1300, "B"], ["Raf. El", "Raffinerede materialer", 600, 780, "B"], ["Raf. Træ", "Raffinerede materialer", 600, 780, "BS"], ["Raf. Alu", "Raffinerede materialer", 1000, 1300, "B"], ["Raf. Plastik", "Raffinerede materialer", 1000, 1300, "B"], ["Raf. Kobber", "Raffinerede materialer", 1200, 1560, "B"],
+      ["T1 alle", "Stoffer", 100, 1000, "S"], ["T2 alle", "Stoffer", 1000, 2500, "BS"], ["T3 Coke", "Stoffer", 2500, 3700, "BS"], ["T3 Heroin", "Stoffer", 2500, 3700, "BS"], ["T3 Weed", "Stoffer", 2500, 3700, "BS"], ["Flyd. Gødning", "Stoffer", 100, 150, "BS"], ["Pakker, kanyler mm.", "Stoffer", 50, 250, "BS"], ["3. Stjernet Vand", "Stoffer", 100, 220, "BS"], ["3. Stjernet Gødning", "Stoffer", 100, 220, "BS"], ["ladybug", "Stoffer", 0, 100, "BS"],
+      ["Veste", "Veste & Plader", 5000, 25000, "BS"], ["Plade Tier. 1", "Veste & Plader", 7500, 14000, "BS"], ["Plade Tier. 2", "Veste & Plader", 12500, 19500, "BS"], ["Plade Tier. 3", "Veste & Plader", 17500, 25500, "BS"], ["Fuld sæt Plader", "Veste & Plader", 45000, 75000, "BS"],
+      ["Ext. Mag", "Accessories", 25000, 50000, "S"], ["Lyddæmper", "Accessories", 20000, 50000, "S"], ["Taktisk Lyddæmper", "Accessories", 0, 30000, "S"], ["Taktisk Lommelygte", "Accessories", 0, 30000, "S"], ["Luksus Våbenkit", "Accessories", 7500, 20000, "BS"], ["Våbenrensesæt", "Accessories", 10000, 70000, "BS"],
+      ["9mm", "Skud", 600, 1200, "BS"], [".45 ACP", "Skud", 600, 1100, "BS"], [".50 AE", "Skud", 600, 1100, "BS"], [".38 LC", "Skud", 200, 1100, "BS"], ["44. Magnum", "Skud", 50, 1200, "BS"], ["12. Gauge", "Skud", 50, 1200, "BS"],
+      ["Deagle", "Våben", 400000, 500000, "BS"], ["Heavy", "Våben", 300000, 375000, "BS"], ["Revolver", "Våben", 250000, 350000, "BS"], ["Taurus", "Våben", 200000, 350000, "BS"], ["SNS", "Våben", 30000, 225000, "BS"], ["HK P7", "Våben", 20000, 95000, "BS"],
+      ["Knojern", "Småvåben", 0, 5000, "S"], ["Dagger", "Småvåben", 0, 5000, "S"], ["Machete", "Småvåben", 0, 5000, "S"],
+    ];
+
+    const $ = s => document.querySelector(s);
+    const byId = id => document.getElementById(id);
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const money = v => Number(v || 0).toLocaleString("da-DK", { maximumFractionDigits: 2 }) + " kr";
+    const dt = v => v ? new Date(v).toLocaleString("da-DK", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
+    const isAdmin = () => profile?.role === "admin";
+    const nameOf = p => p?.full_name || "Uden navn";
+    const tagG = /\s*‹(af|note|kasse):([^›]*)›/g;
+    let people = {};
+    const tagOf = (e, k) => { const m = [...(e.description || "").matchAll(tagG)].find(x => x[1] === k); return m ? m[2] : ""; };
+    const descText = e => e.description ? e.description.replace(tagG, "").trim() : (e.quantity && e.stock_items ? `${e.quantity}× ${e.stock_items.name}` : "–");
+    const byWho = e => people[e.created_by || e.user_id || e.member_id] || tagOf(e, "af") || "–";
+    const noKasse = e => tagOf(e, "kasse") === "nej";
+    const extra = e => {
+      const note = tagOf(e, "note");
+      if (!noKasse(e) && !note) return "";
+      return `<div class="muted" style="font-size:12px">${noKasse(e) ? "Ikke i kassen" : ""}${noKasse(e) && note ? " · " : ""}${note ? "Note: " + esc(note) : ""}</div>`;
+    };
+    const DOMAIN = "@paletopawnshop.app";
+    // Brugernavn → intern konto-adresse (en rigtig e-mail virker stadig)
+    const loginEmail = v => { v = v.trim().toLowerCase(); return v.includes("@") ? v : v.replace(/\s+/g, "") + DOMAIN; };
+    const userOf = e => (e || "").endsWith(DOMAIN) ? e.slice(0, -DOMAIN.length) : (e || "");
+    const catOf = i => i.category || "Andet";
+    const value = i => Number(i.quantity || 0) * Number(i.buy_price || 0);
+    const priceOf = i => Number(cashType === "ind" ? i.sell_price : i.buy_price) || 0;
+
+    function say(text = "", type = "error") {
+      const m = $("#message");
+      m.textContent = text;
+      m.className = text ? type : "";
+    }
+
+    const cell = v => (v && v.html !== undefined) ? v.html : esc(v);
+    function table(headers, rows, boldFirst = false) {
+      if (!rows.length) return '<p class="muted">Ingen oplysninger endnu.</p>';
+      return `<table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(r => `<tr>${r.map((v, n) => `<td${boldFirst && n === 0 ? ' class="name"' : ""}>${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    }
+    const card = (title, body) => `<section class="card">${title ? `<h2>${title}</h2>` : ""}${body}</section>`;
+    const statCard = items => card("", `<div class="stats3">${items.map(([l, v, c]) => `<div><small>${l}</small><b style="color:${c}">${v}</b></div>`).join("")}</div>`);
+    const chips = (cats, active, attr) => cats.map(c => `<button type="button" class="chip${c === active ? " on" : ""}" data-${attr}="${esc(c)}">${esc(c)}</button>`).join("");
+    const must = r => { if (r.error) throw r.error; return r.data || []; };
+    const list = (t, cols = "*", order = "created_at", asc = false) => db.from(t).select(cols).order(order, { ascending: asc });
+    const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
+
+    function setStats(stock) {
+      $("#stats").textContent = `${stock.length} varer · lagerværdi ${money(stock.reduce((s, i) => s + value(i), 0))}`;
+    }
+
+    // ---------- Butikskasse ----------
+    // Saldo = startsaldo (sat af admin) + alle indbetalinger − alle udbetalinger
+    let kasse = { opening: 0, flow: 0, missing: false };
+
+    async function allEntries() {
+      let out = [], from = 0;
+      while (true) {
+        const { data, error } = await db.from("cash_entries").select("type, amount, description").order("created_at").range(from, from + 999);
+        if (error) throw error;
+        out.push(...data);
+        if (data.length < 1000) break;
+        from += 1000;
+      }
+      return out;
+    }
+
+    async function loadBalance() {
+      try {
+        const o = await db.from("club_balance").select("opening").eq("id", 1).maybeSingle();
+        kasse.missing = !!o.error;
+        kasse.opening = Number(o.data?.opening || 0);
+        const entries = await allEntries();
+        kasse.flow = entries.filter(e => !noKasse(e)).reduce((s, e) => s + (e.type === "ind" ? 1 : -1) * Number(e.amount || 0), 0);
+      } catch (err) { $("#kasse").textContent = " · kasse –"; return; }
+      const bal = kasse.opening + kasse.flow;
+      $("#kasse").textContent = " · kasse " + money(bal);
+      $("#kasse").style.color = bal < 0 ? "#b42318" : "#1a7f37";
+      const big = byId("kassebig");
+      if (big) { big.textContent = money(bal); big.style.color = bal < 0 ? "#b42318" : "#1a7f37"; }
+      const warn = byId("kassewarn");
+      if (warn) warn.classList.toggle("hidden", !kasse.missing);
+    }
+
+    async function setBalance() {
+      const inp = byId("kset");
+      if (!inp || inp.value === "" || isNaN(Number(inp.value))) return say("Skriv den nye saldo først.");
+      const opening = Number(inp.value) - kasse.flow;
+      const { error } = await db.from("club_balance").upsert({ id: 1, opening });
+      if (error) return say(error.message);
+      inp.value = "";
+      await loadBalance();
+      say("Kassen er opdateret", "success");
+    }
+
+    async function start(session) {
+      const thisStart = ++startCounter;
+      me = session?.user || null;
+      profile = null;
+      $("#auth").classList.toggle("hidden", !!me);
+      $("#app").classList.toggle("hidden", !me);
+
+      if (!me) {
+        $("#content").innerHTML = ""; $("#tabs").innerHTML = "";
+        $("#who").textContent = ""; $("#stats").textContent = ""; $("#kasse").textContent = "";
+        say("");
+        return;
+      }
+
+      const { data, error } = await db.from("profiles").select("id, full_name, role").eq("id", me.id).maybeSingle();
+      if (thisStart !== startCounter) return;
+      if (error) return say("Kunne ikke hente din profil: " + error.message);
+      if (!data) return say("Din profil blev ikke fundet. Bed en administrator kontrollere profiltabellen i Supabase.");
+
+      profile = data;
+      say("");
+      $("#who").textContent = `${nameOf(profile)} · ${isAdmin() ? "admin" : "ansat"}`;
+      $("#tabs").innerHTML = tabs.map(t => `<button type="button" data-tab="${esc(t)}" class="${t === currentTab ? "active" : ""}">${esc(t)}</button>`).join("");
+      await showTab(currentTab);
+    }
+
+    // ---------- Ind/ud ----------
+    function cashHtml(entries) {
+      const cats = ["Alle", ...[...new Set(stockCache.map(catOf))].sort()];
+      const sum = t => entries.filter(e => e.type === t && !noKasse(e)).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const inn = sum("ind"), ud = sum("ud");
+      return `
+        <section class="card">
+          <div class="row" style="justify-content:space-between">
+            <div><small class="muted">Butikskasse</small><div id="kassebig" class="big">…</div></div>
+            ${isAdmin() ? `<div class="row"><input id="kset" type="number" step="0.01" placeholder="Ny saldo (kr.)" style="width:150px"><button type="button" data-set-balance>Sæt saldo</button></div>` : ""}
+          </div>
+          <p id="kassewarn" class="note hidden">Kassen kan ikke gemmes endnu – kør SQL-opdateringen for tabellen club_balance i Supabase.</p>
+        </section>
+        <section class="card">
+          <div class="seg">
+            <button type="button" class="${cashType === "ind" ? "on" : ""}" data-type="ind">Salg – vi sælger (penge ind, −lager)</button>
+            <button type="button" class="${cashType === "ud" ? "on" : ""}" data-type="ud">Køb – vi køber (penge ud, +lager)</button>
+          </div>
+          <div id="chips" class="chips">${chips(cats, cat, "cat")}</div>
+          <input id="csearch" class="search" placeholder="🔍 Søg vare…">
+          <div id="tiles" class="tiles"></div>
+        </section>
+        <section class="card"><b>Kurv</b><div id="cart" style="margin-top:6px"></div></section>
+        <section class="card">
+          <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
+          <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
+          <label class="fl" style="margin:4px 0 8px;font-size:14px"><input type="checkbox" id="nokasse"> Tæl ikke med i kassen (fx ting vi selv bruger)</label>
+          <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
+          <button type="button" id="savebtn" data-save-cart></button>
+        </section>` +
+        statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
+        card("", table(["Tid", "Af", "Type", "Indhold"], entries.slice(0, 100).map(e => [
+          dt(e.created_at),
+          byWho(e),
+          { html: typeLabel(e.type) },
+          { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
+        ])));
+    }
+
+    function drawTiles() {
+      const q = (byId("csearch")?.value || "").toLowerCase();
+      const flag = cashType === "ind" ? "sells" : "buys";
+      const items = stockCache.filter(i => i[flag] !== false && (cat === "Alle" || catOf(i) === cat) && i.name.toLowerCase().includes(q));
+      byId("tiles").innerHTML = items.length ? items.map(i =>
+        `<button type="button" class="tile" data-add="${esc(i.id)}"><div>${esc(i.name)}</div><span>${money(priceOf(i))} · lager ${esc(i.quantity)}</span></button>`).join("")
+        : '<p class="muted">Ingen varer.</p>';
+    }
+
+    const cartLines = () => Object.entries(cart).map(([id, qty]) => ({ i: stockCache.find(s => s.id === id), qty })).filter(l => l.i);
+
+    function drawCart(focusId) {
+      const lines = cartLines();
+      const total = lines.reduce((s, l) => s + l.qty * priceOf(l.i), 0);
+      byId("cart").innerHTML = lines.length ? `<table><tbody>${lines.map(l => `<tr>
+          <td>${esc(l.i.name)}</td>
+          <td><button type="button" class="ghost sm" data-dec="${esc(l.i.id)}">−</button>
+              <input type="number" min="1" step="1" class="qty" data-qty="${esc(l.i.id)}" value="${l.qty}">
+              <button type="button" class="ghost sm" data-inc="${esc(l.i.id)}">+</button></td>
+          <td>${money(l.qty * priceOf(l.i))}</td>
+          <td><button type="button" class="danger sm" data-rm="${esc(l.i.id)}">✕</button></td></tr>`).join("")}</tbody></table>`
+        : '<span class="muted">Klik på varer for at tilføje.</span>';
+      byId("sum").textContent = money(total);
+      byId("paytotal").textContent = money(total);
+      byId("paylabel").textContent = cashType === "ind" ? "Samlet salg (penge ind)" : "Samlet køb (penge ud)";
+      byId("savebtn").textContent = cashType === "ind" ? "Gennemfør salg" : "Gennemfør køb";
+      if (focusId) {
+        const inp = byId("cart").querySelector(`input[data-qty="${CSS.escape(focusId)}"]`);
+        if (inp) { inp.focus(); inp.select(); }
+      }
+    }
+
+    function addToCart(id, d, focus = false) {
+      const item = stockCache.find(s => s.id === id);
+      if (!item) return;
+      const next = (cart[id] || 0) + d;
+      if (next <= 0) delete cart[id]; else cart[id] = next;
+      say("");
+      drawCart(focus ? id : null);
+    }
+
+    function setQty(id, raw) {
+      const n = Math.floor(Number(raw));
+      if (!(n > 0)) delete cart[id]; else cart[id] = n;
+      drawCart();
+    }
+
+    async function saveCart() {
+      const lines = cartLines();
+      if (!lines.length) return say("Kurven er tom.");
+      const skip = byId("nokasse")?.checked;
+      const note = (byId("cnote")?.value || "").replace(/[‹›]/g, "").trim();
+      if (skip && !note) return say("Skriv en note, hvorfor det ikke skal med i kassen.");
+      const { error } = await db.rpc("register_cart", {
+        p_type: cashType,
+        p_items: lines.map(l => ({ id: l.i.id, qty: l.qty })),
+        p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + (note ? ` ‹note:${note}›` : "") + (skip ? " ‹kasse:nej›" : "") + ` ‹af:${nameOf(profile)}›`
+      });
+      if (error) return say(error.message);
+      cart = {};
+      await showTab("Ind/ud");
+      say("Gemt", "success");
+    }
+
+    // ---------- Lager ----------
+    function stockTable(stock, admin) {
+      if (!stock.length) return '<p class="muted">Ingen varer endnu.</p>';
+      const heads = admin
+        ? ["Vare", "Kategori", "På lager", "Købspris", "Salgspris", "Køb", "Salg", "Lagerværdi", ""]
+        : ["Vare", "På lager", "Købspris", "Salgspris", "Køb", "Salg", "Lagerværdi"];
+      const num = (i, f) => admin
+        ? `<input class="n" type="number" min="0" step="${f === "quantity" ? 1 : 0.01}" data-id="${esc(i.id)}" data-f="${f}" value="${esc(i[f] ?? 0)}">`
+        : `<input class="n" type="number" value="${esc(i[f] ?? 0)}" disabled>`;
+      const chk = (i, f, label) => `<label class="fl"><input type="checkbox" ${admin ? `data-id="${esc(i.id)}" data-f="${f}"` : "disabled"}${i[f] !== false ? " checked" : ""}> ${label}</label>`;
+
+      const groups = {};
+      stock.forEach(i => (groups[catOf(i)] ||= []).push(i));
+      const body = Object.keys(groups).sort().map(c =>
+        `<tr class="cat" data-cat="${esc(c)}"><td colspan="${heads.length}">${esc(c)}</td></tr>` +
+        groups[c].map(i => `<tr data-cat="${esc(c)}" data-name="${esc(i.name.toLowerCase())}">
+          <td>${esc(i.name)}</td>
+          ${admin ? `<td><input data-id="${esc(i.id)}" data-f="category" list="cats" placeholder="Kategori" value="${esc(i.category || "")}" style="width:130px"></td>` : ""}
+          <td>${num(i, "quantity")}</td><td>${num(i, "buy_price")}</td><td>${num(i, "sell_price")}</td>
+          <td>${chk(i, "buys", "Vi køber")}</td><td>${chk(i, "sells", "Vi sælger")}</td>
+          <td id="sv-${esc(i.id)}">${money(value(i))}</td>
+          ${admin ? `<td><button type="button" class="danger sm" data-del-stock="${esc(i.id)}">Slet</button></td>` : ""}
+        </tr>`).join("")
+      ).join("");
+      return `<table><thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function applyLagerFilter() {
+      const q = (byId("search")?.value || "").toLowerCase();
+      document.querySelectorAll("#content tbody tr").forEach(r => {
+        const wrongCat = lcat !== "Alle" && r.dataset.cat !== lcat;
+        const isCat = r.classList.contains("cat");
+        r.classList.toggle("hidden", wrongCat || (q !== "" && (isCat || !(r.dataset.name || "").includes(q))));
+      });
+    }
+
+    async function saveField(t) {
+      const id = t.dataset.id, f = t.dataset.f;
+      const v = t.type === "checkbox" ? t.checked : t.type === "number" ? Number(t.value) : (t.value.trim() || null);
+      const { error } = await db.from("stock_items").update({ [f]: v }).eq("id", id);
+      if (error) return say(error.message);
+      const item = stockCache.find(s => s.id === id);
+      if (item) item[f] = v;
+      if (item && byId("sv-" + id)) byId("sv-" + id).textContent = money(value(item));
+      setStats(stockCache);
+      say("Gemt", "success");
+    }
+
+    async function seedItems() {
+      const existing = new Set(must(await list("stock_items", "name", "name", true)).map(i => i.name.toLowerCase()));
+      const rows = SEED_ITEMS.filter(([n]) => !existing.has(n.toLowerCase()))
+        .map(([name, category, buy_price, sell_price, f]) => ({ name, category, quantity: 0, buy_price, sell_price, buys: f.includes("B"), sells: f.includes("S") }));
+      if (!rows.length) return say("Alle standardvarer findes allerede.", "success");
+      await run(db.from("stock_items").insert(rows), `${rows.length} varer tilføjet`);
+    }
+
+    async function showTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      const out = $("#content");
+      out.innerHTML = '<section class="card">Henter…</section>';
+      say("");
+      const admin = isAdmin();
+
+      try {
+        let html = "";
+
+        if (tab === "Ind/ud") {
+          const [entries, stock, ppl] = (await Promise.all([
+            db.from("cash_entries").select("*, stock_items(name)").order("created_at", { ascending: false }).limit(1000),
+            list("stock_items", "*", "name", true),
+            list("profiles", "id, full_name", "email", true)
+          ])).map(must);
+          people = Object.fromEntries(ppl.map(p => [p.id, nameOf(p)]));
+          stockCache = stock;
+          setStats(stock);
+          html = cashHtml(entries);
+        }
+
+        if (tab === "Handler") {
+          const [entries, stock, ppl] = (await Promise.all([
+            db.from("cash_entries").select("*, stock_items(name)").order("created_at", { ascending: false }).limit(1000),
+            list("stock_items", "*", "name", true),
+            list("profiles", "id, full_name", "email", true)
+          ])).map(must);
+          people = Object.fromEntries(ppl.map(p => [p.id, nameOf(p)]));
+          setStats(stock);
+          const shown = hType === "alle" ? entries : entries.filter(e => e.type === hType);
+          const sum = t => entries.filter(e => e.type === t && !noKasse(e)).reduce((s, e) => s + Number(e.amount || 0), 0);
+          const inn = sum("ind"), ud = sum("ud");
+          html =
+            card("", `<div class="chips" style="margin:0;padding:0">
+              ${[["alle", "Alle"], ["ind", "Salg"], ["ud", "Køb"]].map(([k, l]) => `<button type="button" class="chip${hType === k ? " on" : ""}" data-htype="${k}">${l}</button>`).join("")}
+            </div>`) +
+            statCard([["Handler", String(entries.length), "#172033"], ["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
+            card("Færdige handler", table(["Tid", "Af", "Type", "Varer", "Beløb"], shown.slice(0, 300).map(e => [
+              dt(e.created_at),
+              byWho(e),
+              { html: typeLabel(e.type) },
+              { html: esc(descText(e)) + extra(e) },
+              { html: `<span class="${noKasse(e) ? "muted" : e.type === "ind" ? "pos" : "neg"}">${e.type === "ind" ? "+" : "−"}${esc(money(e.amount))}</span>` }
+            ])));
+        }
+
+        if (tab === "Lager") {
+          const stock = must(await list("stock_items", "*", "name", true));
+          stockCache = stock;
+          setStats(stock);
+          const cats = [...new Set(stock.map(catOf))].sort();
+          html =
+            (admin ? card("Tilføj vare", `
+              <form data-form="stock" class="row">
+                <input name="name" placeholder="Varenavn" required>
+                <input name="category" list="cats" placeholder="Kategori">
+                <input name="quantity" type="number" min="0" step="1" placeholder="Antal" style="width:90px" required>
+                <input name="buy_price" type="number" min="0" step="0.01" placeholder="Købspris" style="width:110px" required>
+                <input name="sell_price" type="number" min="0" step="0.01" placeholder="Salgspris" style="width:110px" required>
+                <button type="submit">Tilføj</button>
+              </form>
+              <p class="note">Er lageret tomt? <button type="button" class="ghost sm" data-seed>Importér standardvarer</button> (springer varer over, som findes i forvejen).</p>`) : "") +
+            `<datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+            <section class="card">
+              ${admin ? "" : '<p class="muted" style="margin-top:0">🔒 Kun administratorer kan redigere priser, varer og køb/salg-status.</p>'}
+              <div class="chips">${chips(["Alle", ...cats], lcat, "lcat")}</div>
+              <input id="search" class="search" placeholder="🔍 Søg vare…">
+              ${stockTable(stock, admin)}
+            </section>`;
+        }
+
+        if (tab === "Ansatte") {
+          const members = must(await list("profiles", "*", "email", true));
+          const role = m => m.role === "admin" ? "Admin" : "Ansat";
+          const rows = members.map(m => admin ? [
+            { html: `<input id="mn-${esc(m.id)}" value="${esc(m.full_name || "")}" placeholder="Navn">` },
+            { html: `<span class="muted">${esc(userOf(m.email))}</span>` },
+            m.id === me.id ? role(m) : { html: `<select id="mr-${esc(m.id)}">
+              <option value="member"${m.role !== "admin" ? " selected" : ""}>Ansat</option>
+              <option value="admin"${m.role === "admin" ? " selected" : ""}>Admin</option></select>` },
+            { html: `<button type="button" data-save-member="${esc(m.id)}">Gem</button>` + (m.id === me.id ? "" : ` <button type="button" class="danger sm" data-del-member="${esc(m.id)}">Slet</button>`) }
+          ] : [nameOf(m), role(m)]);
+
+          html = card("Ansatte", table(admin ? ["Navn", "Brugernavn (kun admin)", "Rolle", ""] : ["Navn", "Rolle"], rows, !admin)
+            + (admin ? `<p class="note">Nye ansatte oprettes under Authentication → Users i Supabase med e-mailen brugernavn@paletopawnshop.app (sæt kryds i Auto Confirm User) og vises her automatisk. Giv dem et navn her – det er navnet alle andre ser.</p>` : ""));
+        }
+
+        out.innerHTML = html;
+        loadBalance();
+        if (tab === "Ind/ud") { drawTiles(); drawCart(); }
+        if (tab === "Lager") applyLagerFilter();
+      } catch (err) {
+        out.innerHTML = card("Noget gik galt", `<p>${esc(err.message || err)}</p>
+          <p class="muted">Hvis fejlen nævner en manglende kolonne eller funktion, så kør SQL-opdateringen i Supabase.</p>`);
+      }
+    }
+
+    // Kør en databasehandling, genindlæs fanen og vis resultatet
+    async function run(query, okText = "Gemt") {
+      const { error } = await query;
+      if (error) return say(error.message);
+      await showTab(currentTab);
+      say(okText, "success");
+    }
+
+    $("#login").addEventListener("submit", async e => {
+      e.preventDefault();
+      say("");
+      const { error } = await db.auth.signInWithPassword({ email: loginEmail($("#email").value), password: $("#password").value });
+      if (error) say("Login mislykkedes: " + error.message);
+    });
+    $("#logout").addEventListener("click", () => db.auth.signOut());
+    $("#tabs").addEventListener("click", e => { const t = e.target.dataset?.tab; if (t) showTab(t); });
+
+    $("#content").addEventListener("submit", e => {
+      e.preventDefault();
+      const f = e.target, d = Object.fromEntries(new FormData(f));
+      if (f.dataset.form === "stock") {
+        run(db.from("stock_items").insert({
+          name: d.name, category: d.category.trim() || null, quantity: Number(d.quantity),
+          buy_price: Number(d.buy_price), sell_price: Number(d.sell_price)
+        }));
+      }
+    });
+
+    $("#content").addEventListener("input", e => {
+      const t = e.target;
+      if (t.id === "csearch") drawTiles();
+      if (t.id === "search") applyLagerFilter();
+    });
+
+    $("#content").addEventListener("keydown", e => {
+      if (e.key === "Enter" && e.target.dataset?.qty) e.target.blur();
+    });
+
+    $("#content").addEventListener("change", e => {
+      const t = e.target;
+      if (t.id === "nokasse") { byId("cnote").placeholder = t.checked ? "Note – hvorfor tæller det ikke med i kassen? (påkrævet)" : "Note (valgfri)"; if (t.checked) byId("cnote").focus(); return; }
+      if (t.dataset.qty) return setQty(t.dataset.qty, t.value);
+      if (t.dataset.f) saveField(t);
+    });
+
+    $("#content").addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const ds = b.dataset;
+
+      if (ds.type) {
+        cashType = ds.type; cart = {};
+        b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        drawTiles(); drawCart();
+      }
+      if (ds.cat) {
+        cat = ds.cat;
+        b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        drawTiles();
+      }
+      if (ds.lcat) {
+        lcat = ds.lcat;
+        b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        applyLagerFilter();
+      }
+      if (ds.htype) { hType = ds.htype; showTab("Handler"); }
+      if (ds.add) addToCart(ds.add, 1, true);
+      if (ds.inc) addToCart(ds.inc, 1);
+      if (ds.dec) addToCart(ds.dec, -1);
+      if (ds.rm) { delete cart[ds.rm]; drawCart(); }
+      if (ds.saveCart !== undefined) saveCart();
+      if (ds.setBalance !== undefined) setBalance();
+      if (ds.seed !== undefined) seedItems().catch(err => say(err.message));
+
+      if (ds.delMember) {
+        const nm = byId("mn-" + ds.delMember)?.value || "brugeren";
+        if (confirm(`Slette ${nm}? Brugeren fjernes, og det kan ikke fortrydes.`)) {
+          db.rpc("delete_member", { p_id: ds.delMember }).then(({ error }) => {
+            if (error) return say(error.message);
+            showTab("Ansatte").then(() => say("Brugeren er slettet", "success"));
+          });
+        }
+      }
+      if (ds.delStock && confirm("Slette varen?")) {
+        run(db.from("stock_items").delete().eq("id", ds.delStock), "Varen er slettet");
+      }
+      if (ds.saveMember) {
+        const upd = { full_name: byId("mn-" + ds.saveMember).value.trim() || null };
+        const sel = byId("mr-" + ds.saveMember);
+        if (sel) upd.role = sel.value;
+        run(db.from("profiles").update(upd).eq("id", ds.saveMember));
+      }
+    });
+
+    // setTimeout undgår, at Supabase låser sig fast, når databasen kaldes inde i callbacket
+    db.auth.onAuthStateChange((event, session) => setTimeout(() => start(session), 0));
+  </script>
+</body>
+</html>
