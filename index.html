@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v15</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v16</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -282,20 +282,18 @@
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
           <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
-          <button type="button" id="savebtn" data-save-cart></button>
-          <div id="jewelCard" style="margin-top:16px;padding-top:14px;border-top:1px solid #eee">
+          <div id="jewelCard" style="margin:4px 0 16px;padding-top:14px;border-top:1px solid #eee">
             <div class="sumline"><span><b>Køb af smykker</b></span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
             <div style="padding:10px 0">
               <small class="muted">Hvad vi får for smykkerne (kr.)</small><br>
               <input id="jval" type="number" min="0" step="0.01" placeholder="Værdi i kr." style="width:200px">
             </div>
-            <div class="stats3" style="margin-bottom:10px">
+            <div class="stats3">
               <div><small>Kunden får (${Math.round(JEWEL_PCT * 100)}%)</small><b id="jcust" style="color:#b42318;font-size:24px">0 kr</b></div>
               <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
             </div>
-            <input id="jdesc" class="search" placeholder="Beskrivelse, fx 2 guldringe (valgfri)" maxlength="300">
-            <button type="button" data-save-jewel>Gennemfør køb af smykker</button>
           </div>
+          <button type="button" id="savebtn" data-save-cart>Gennemfør handel</button>
         </section>
 ` +
         statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
@@ -312,24 +310,6 @@
       const cust = Math.round(v * JEWEL_PCT * 100) / 100;
       byId("jcust").textContent = money(cust);
       byId("jshop").textContent = money(v - cust);
-    }
-
-    async function saveJewel() {
-      const v = Number(byId("jval")?.value);
-      if (!(v > 0)) return say("Skriv, hvad vi får for smykkerne.");
-      const d = (byId("jdesc")?.value || "").replace(/[‹›]/g, "").trim();
-      const cust = Math.round(v * JEWEL_PCT * 100) / 100;
-      const { error } = await db.rpc("register_jewelry", {
-        p_value: v,
-        p_desc: `Smykker${d ? ": " + d : ""} (værdi ${money(v)}, kunde får ${money(cust)}) ‹af:${nameOf(profile)}›`
-      });
-      if (error) {
-        if (error.code === "PGRST202" || /register_jewelry|schema cache/i.test(error.message || ""))
-          return say("Databasen mangler smykke-funktionen. Kør SQL'en (paleto-pawnshop-fix.sql) i Supabase → SQL Editor, og prøv igen.");
-        return say(error.message);
-      }
-      await showTab("Ind/ud");
-      say("Smykkekøb gemt – kunden får " + money(cust), "success");
     }
 
     function drawTiles() {
@@ -357,7 +337,6 @@
       byId("sum").textContent = money(total);
       byId("paytotal").textContent = money(total);
       byId("paylabel").textContent = cashType === "ind" ? "Samlet salg (penge ind)" : "Samlet køb (penge ud)";
-      byId("savebtn").textContent = cashType === "ind" ? "Gennemfør salg" : "Gennemfør køb";
       if (focusId) {
         const inp = byId("cart").querySelector(`input[data-qty="${CSS.escape(focusId)}"]`);
         if (inp) { inp.focus(); inp.select(); }
@@ -379,18 +358,40 @@
       drawCart();
     }
 
+    // Én samlet handel: varer i kurven og/eller smykker
     async function saveCart() {
       const lines = cartLines();
-      if (!lines.length) return say("Kurven er tom.");
+      const jv = Number(byId("jval")?.value) || 0;
+      if (!lines.length && !(jv > 0)) return say("Kurven er tom, og der er ikke skrevet en smykkeværdi.");
       const note = (byId("cnote")?.value || "").replace(/[‹›]/g, "").trim();
-      const { error } = await db.rpc("register_cart", {
-        p_type: cashType,
-        p_items: lines.map(l => ({ id: l.i.id, qty: l.qty })),
-        p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + (note ? ` ‹note:${note}›` : "") + ` ‹af:${nameOf(profile)}›`
-      });
-      if (error) return say(error.message);
-      cart = {};
+      const noteTag = note ? ` ‹note:${note}›` : "";
+      let jewelError = "";
+
+      if (lines.length) {
+        const { error } = await db.rpc("register_cart", {
+          p_type: cashType,
+          p_items: lines.map(l => ({ id: l.i.id, qty: l.qty })),
+          p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + noteTag + ` ‹af:${nameOf(profile)}›`
+        });
+        if (error) return say(error.message);
+        cart = {};
+      }
+
+      if (jv > 0) {
+        const cust = Math.round(jv * JEWEL_PCT * 100) / 100;
+        const { error } = await db.rpc("register_jewelry", {
+          p_value: jv,
+          p_desc: `Smykker (værdi ${money(jv)}, kunde får ${money(cust)})${noteTag} ‹af:${nameOf(profile)}›`
+        });
+        if (error) {
+          jewelError = (error.code === "PGRST202" || /register_jewelry|schema cache/i.test(error.message || ""))
+            ? "Varerne er gemt, men databasen mangler smykke-funktionen. Kør paleto-pawnshop-fix.sql i Supabase → SQL Editor."
+            : "Varerne er gemt, men smykkerne fejlede: " + error.message;
+        }
+      }
+
       await showTab("Ind/ud");
+      if (jewelError) return say(jewelError);
       say("Gemt", "success");
     }
 
@@ -620,7 +621,6 @@
       if (ds.dec) addToCart(ds.dec, -1);
       if (ds.rm) { delete cart[ds.rm]; drawCart(); }
       if (ds.saveCart !== undefined) saveCart();
-      if (ds.saveJewel !== undefined) saveJewel();
       if (ds.setBalance !== undefined) setBalance();
       if (ds.seed !== undefined) seedItems().catch(err => say(err.message));
 
@@ -649,4 +649,3 @@
   </script>
 </body>
 </html>
- 
