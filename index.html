@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v12</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v13</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -322,7 +322,11 @@
         p_value: v,
         p_desc: `Smykker${d ? ": " + d : ""} (værdi ${money(v)}, kunde får ${money(cust)}) ‹af:${nameOf(profile)}›`
       });
-      if (error) return say(error.message);
+      if (error) {
+        if (error.code === "PGRST202" || /register_jewelry|schema cache/i.test(error.message || ""))
+          return say("Databasen mangler smykke-funktionen. Kør SQL'en (paleto-pawnshop-fix.sql) i Supabase → SQL Editor, og prøv igen.");
+        return say(error.message);
+      }
       await showTab("Ind/ud");
       say("Smykkekøb gemt – kunden får " + money(cust), "success");
     }
@@ -644,4 +648,3 @@
   </script>
 </body>
 </html>
- 
