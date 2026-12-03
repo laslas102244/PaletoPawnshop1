@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v16</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v17</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -281,7 +281,6 @@
         <section class="card" id="cartCard"><b>Kurv</b><div id="cart" style="margin:6px 0 12px"></div>
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
-          <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
           <div id="jewelCard" style="margin:4px 0 16px;padding-top:14px;border-top:1px solid #eee">
             <div class="sumline"><span><b>Køb af smykker</b></span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
             <div style="padding:10px 0">
@@ -293,7 +292,7 @@
               <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
             </div>
           </div>
-          <button type="button" id="savebtn" data-save-cart>Gennemfør handel</button>
+          <button type="button" id="savebtn" data-save-cart></button>
         </section>
 ` +
         statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
@@ -336,6 +335,7 @@
         : '<span class="muted">Klik på varer for at tilføje.</span>';
       byId("sum").textContent = money(total);
       byId("paytotal").textContent = money(total);
+      byId("savebtn").textContent = cashType === "ind" ? "Gennemfør salg" : "Gennemfør køb";
       byId("paylabel").textContent = cashType === "ind" ? "Samlet salg (penge ind)" : "Samlet køb (penge ud)";
       if (focusId) {
         const inp = byId("cart").querySelector(`input[data-qty="${CSS.escape(focusId)}"]`);
@@ -363,15 +363,13 @@
       const lines = cartLines();
       const jv = Number(byId("jval")?.value) || 0;
       if (!lines.length && !(jv > 0)) return say("Kurven er tom, og der er ikke skrevet en smykkeværdi.");
-      const note = (byId("cnote")?.value || "").replace(/[‹›]/g, "").trim();
-      const noteTag = note ? ` ‹note:${note}›` : "";
       let jewelError = "";
 
       if (lines.length) {
         const { error } = await db.rpc("register_cart", {
           p_type: cashType,
           p_items: lines.map(l => ({ id: l.i.id, qty: l.qty })),
-          p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + noteTag + ` ‹af:${nameOf(profile)}›`
+          p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + ` ‹af:${nameOf(profile)}›`
         });
         if (error) return say(error.message);
         cart = {};
@@ -381,7 +379,7 @@
         const cust = Math.round(jv * JEWEL_PCT * 100) / 100;
         const { error } = await db.rpc("register_jewelry", {
           p_value: jv,
-          p_desc: `Smykker (værdi ${money(jv)}, kunde får ${money(cust)})${noteTag} ‹af:${nameOf(profile)}›`
+          p_desc: `Smykker (værdi ${money(jv)}, kunde får ${money(cust)}) ‹af:${nameOf(profile)}›`
         });
         if (error) {
           jewelError = (error.code === "PGRST202" || /register_jewelry|schema cache/i.test(error.message || ""))
