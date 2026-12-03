@@ -37,7 +37,7 @@
     .card { overflow-x: auto; margin: 0 0 14px; padding: 14px; background: #fff; border: 1px solid #ece9e3; border-radius: 10px; }
     .card h2 { margin: 0 0 10px; font-size: 15px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .seg button { padding: 11px; background: #fff; color: #172033; border: 1px solid #e5e2dc; font-weight: 400; }
     .seg button.on { background: #b8860b; color: #fff; border-color: #b8860b; font-weight: 600; }
     .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
@@ -177,6 +177,7 @@
     const chips = (cats, active, attr) => cats.map(c => `<button type="button" class="chip${c === active ? " on" : ""}" data-${attr}="${esc(c)}">${esc(c)}</button>`).join("");
     const must = r => { if (r.error) throw r.error; return r.data || []; };
     const list = (t, cols = "*", order = "created_at", asc = false) => db.from(t).select(cols).order(order, { ascending: asc });
+    const JEWEL_PCT = 0.9; // kunden får 90% af, hvad vi får for smykkerne
     const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
 
     function setStats(stock) {
@@ -244,11 +245,11 @@
       const { data, error } = await db.from("profiles").select("id, full_name, role").eq("id", me.id).maybeSingle();
       if (thisStart !== startCounter) return;
       if (error) return say("Kunne ikke hente din profil: " + error.message);
-      if (!data) return say("Din profil blev ikke fundet. Bed en administrator kontrollere profiltabellen i Supabase.");
+      if (!data) return say("Din profil blev ikke fundet. Bed en manager kontrollere profiltabellen i Supabase.");
 
       profile = data;
       say("");
-      $("#who").textContent = `${nameOf(profile)} · ${isAdmin() ? "admin" : "ansat"}`;
+      $("#who").textContent = `${nameOf(profile)} · ${isAdmin() ? "manager" : "ansat"}`;
       $("#tabs").innerHTML = tabs.map(t => `<button type="button" data-tab="${esc(t)}" class="${t === currentTab ? "active" : ""}">${esc(t)}</button>`).join("");
       await showTab(currentTab);
     }
@@ -270,18 +271,34 @@
           <div class="seg">
             <button type="button" class="${cashType === "ind" ? "on" : ""}" data-type="ind">Salg – vi sælger (penge ind, −lager)</button>
             <button type="button" class="${cashType === "ud" ? "on" : ""}" data-type="ud">Køb – vi køber (penge ud, +lager)</button>
+            <button type="button" class="${cashType === "smykker" ? "on" : ""}" data-type="smykker">Køb af smykker (kunden får 90%)</button>
           </div>
-          <div id="chips" class="chips">${chips(cats, cat, "cat")}</div>
-          <input id="csearch" class="search" placeholder="🔍 Søg vare…">
-          <div id="tiles" class="tiles"></div>
+          <div id="itemsPart">
+            <div id="chips" class="chips">${chips(cats, cat, "cat")}</div>
+            <input id="csearch" class="search" placeholder="🔍 Søg vare…">
+            <div id="tiles" class="tiles"></div>
+          </div>
         </section>
-        <section class="card"><b>Kurv</b><div id="cart" style="margin-top:6px"></div></section>
-        <section class="card">
+        <section class="card" id="cartCard"><b>Kurv</b><div id="cart" style="margin-top:6px"></div></section>
+        <section class="card" id="checkoutCard">
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
           <label class="fl" style="margin:4px 0 8px;font-size:14px"><input type="checkbox" id="nokasse"> Tæl ikke med i kassen (fx ting vi selv bruger)</label>
           <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
           <button type="button" id="savebtn" data-save-cart></button>
+        </section>
+        <section class="card hidden" id="jewelCard">
+          <div class="sumline"><span>Køb af smykker</span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
+          <div style="padding:10px 0">
+            <small class="muted">Hvad vi får for smykkerne (kr.)</small><br>
+            <input id="jval" type="number" min="0" step="0.01" placeholder="Værdi i kr." style="width:200px">
+          </div>
+          <div class="stats3" style="margin-bottom:10px">
+            <div><small>Kunden får (${Math.round(JEWEL_PCT * 100)}%)</small><b id="jcust" style="color:#b42318;font-size:24px">0 kr</b></div>
+            <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
+          </div>
+          <input id="jdesc" class="search" placeholder="Beskrivelse, fx 2 guldringe (valgfri)" maxlength="300">
+          <button type="button" data-save-jewel>Gennemfør køb af smykker</button>
         </section>` +
         statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
         card("", table(["Tid", "Af", "Type", "Indhold"], entries.slice(0, 100).map(e => [
@@ -290,6 +307,33 @@
           { html: typeLabel(e.type) },
           { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
         ])));
+    }
+
+    function applyMode() {
+      const j = cashType === "smykker";
+      ["itemsPart", "cartCard", "checkoutCard"].forEach(id => byId(id)?.classList.toggle("hidden", j));
+      byId("jewelCard")?.classList.toggle("hidden", !j);
+    }
+
+    function updJewel() {
+      const v = Number(byId("jval")?.value) || 0;
+      const cust = Math.round(v * JEWEL_PCT * 100) / 100;
+      byId("jcust").textContent = money(cust);
+      byId("jshop").textContent = money(v - cust);
+    }
+
+    async function saveJewel() {
+      const v = Number(byId("jval")?.value);
+      if (!(v > 0)) return say("Skriv, hvad vi får for smykkerne.");
+      const d = (byId("jdesc")?.value || "").replace(/[‹›]/g, "").trim();
+      const cust = Math.round(v * JEWEL_PCT * 100) / 100;
+      const { error } = await db.rpc("register_jewelry", {
+        p_value: v,
+        p_desc: `Smykker${d ? ": " + d : ""} (værdi ${money(v)}, kunde får ${money(cust)}) ‹af:${nameOf(profile)}›`
+      });
+      if (error) return say(error.message);
+      await showTab("Ind/ud");
+      say("Smykkekøb gemt – kunden får " + money(cust), "success");
     }
 
     function drawTiles() {
@@ -478,7 +522,7 @@
               <p class="note">Er lageret tomt? <button type="button" class="ghost sm" data-seed>Importér standardvarer</button> (springer varer over, som findes i forvejen).</p>`) : "") +
             `<datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
             <section class="card">
-              ${admin ? "" : '<p class="muted" style="margin-top:0">🔒 Kun administratorer kan redigere priser, varer og køb/salg-status.</p>'}
+              ${admin ? "" : '<p class="muted" style="margin-top:0">🔒 Kun managers kan redigere priser, varer og køb/salg-status.</p>'}
               <div class="chips">${chips(["Alle", ...cats], lcat, "lcat")}</div>
               <input id="search" class="search" placeholder="🔍 Søg vare…">
               ${stockTable(stock, admin)}
@@ -487,13 +531,13 @@
 
         if (tab === "Ansatte") {
           const members = must(await list("profiles", "*", "email", true));
-          const role = m => m.role === "admin" ? "Admin" : "Ansat";
+          const role = m => m.role === "admin" ? "Manager" : "Ansat";
           const rows = members.map(m => admin ? [
             { html: `<input id="mn-${esc(m.id)}" value="${esc(m.full_name || "")}" placeholder="Navn">` },
             { html: `<span class="muted">${esc(userOf(m.email))}</span>` },
             m.id === me.id ? role(m) : { html: `<select id="mr-${esc(m.id)}">
               <option value="member"${m.role !== "admin" ? " selected" : ""}>Ansat</option>
-              <option value="admin"${m.role === "admin" ? " selected" : ""}>Admin</option></select>` },
+              <option value="admin"${m.role === "admin" ? " selected" : ""}>Manager</option></select>` },
             { html: `<button type="button" data-save-member="${esc(m.id)}">Gem</button>` + (m.id === me.id ? "" : ` <button type="button" class="danger sm" data-del-member="${esc(m.id)}">Slet</button>`) }
           ] : [nameOf(m), role(m)]);
 
@@ -503,7 +547,7 @@
 
         out.innerHTML = html;
         loadBalance();
-        if (tab === "Ind/ud") { drawTiles(); drawCart(); }
+        if (tab === "Ind/ud") { drawTiles(); drawCart(); applyMode(); }
         if (tab === "Lager") applyLagerFilter();
       } catch (err) {
         out.innerHTML = card("Noget gik galt", `<p>${esc(err.message || err)}</p>
@@ -542,6 +586,7 @@
     $("#content").addEventListener("input", e => {
       const t = e.target;
       if (t.id === "csearch") drawTiles();
+      if (t.id === "jval") updJewel();
       if (t.id === "search") applyLagerFilter();
     });
 
@@ -564,7 +609,7 @@
       if (ds.type) {
         cashType = ds.type; cart = {};
         b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-        drawTiles(); drawCart();
+        drawTiles(); drawCart(); applyMode();
       }
       if (ds.cat) {
         cat = ds.cat;
@@ -582,6 +627,7 @@
       if (ds.dec) addToCart(ds.dec, -1);
       if (ds.rm) { delete cart[ds.rm]; drawCart(); }
       if (ds.saveCart !== undefined) saveCart();
+      if (ds.saveJewel !== undefined) saveJewel();
       if (ds.setBalance !== undefined) setBalance();
       if (ds.seed !== undefined) seedItems().catch(err => say(err.message));
 
