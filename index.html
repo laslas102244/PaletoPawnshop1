@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v11</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v12</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -271,7 +271,6 @@
           <div class="seg">
             <button type="button" class="${cashType === "ind" ? "on" : ""}" data-type="ind">Salg – vi sælger (penge ind, −lager)</button>
             <button type="button" class="${cashType === "ud" ? "on" : ""}" data-type="ud">Køb – vi køber (penge ud, +lager)</button>
-            <button type="button" class="${cashType === "smykker" ? "on" : ""}" data-type="smykker">Køb af smykker (kunden får 90%)</button>
           </div>
           <div id="itemsPart">
             <div id="chips" class="chips">${chips(cats, cat, "cat")}</div>
@@ -279,14 +278,13 @@
             <div id="tiles" class="tiles"></div>
           </div>
         </section>
-        <section class="card" id="cartCard"><b>Kurv</b><div id="cart" style="margin-top:6px"></div></section>
-        <section class="card" id="checkoutCard">
+        <section class="card" id="cartCard"><b>Kurv</b><div id="cart" style="margin:6px 0 12px"></div>
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
           <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
           <button type="button" id="savebtn" data-save-cart></button>
         </section>
-        <section class="card hidden" id="jewelCard">
+        <section class="card" id="jewelCard">
           <div class="sumline"><span>Køb af smykker</span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
           <div style="padding:10px 0">
             <small class="muted">Hvad vi får for smykkerne (kr.)</small><br>
@@ -306,12 +304,6 @@
           { html: typeLabel(e.type) },
           { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
         ])));
-    }
-
-    function applyMode() {
-      const j = cashType === "smykker";
-      ["itemsPart", "cartCard", "checkoutCard"].forEach(id => byId(id)?.classList.toggle("hidden", j));
-      byId("jewelCard")?.classList.toggle("hidden", !j);
     }
 
     function updJewel() {
@@ -544,7 +536,7 @@
 
         out.innerHTML = html;
         loadBalance();
-        if (tab === "Ind/ud") { drawTiles(); drawCart(); applyMode(); }
+        if (tab === "Ind/ud") { drawTiles(); drawCart(); }
         if (tab === "Lager") applyLagerFilter();
       } catch (err) {
         out.innerHTML = card("Noget gik galt", `<p>${esc(err.message || err)}</p>
@@ -605,7 +597,7 @@
       if (ds.type) {
         cashType = ds.type; cart = {};
         b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-        drawTiles(); drawCart(); applyMode();
+        drawTiles(); drawCart();
       }
       if (ds.cat) {
         cat = ds.cat;
