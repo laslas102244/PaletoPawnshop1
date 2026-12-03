@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v11</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -283,7 +283,6 @@
         <section class="card" id="checkoutCard">
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
           <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
-          <label class="fl" style="margin:4px 0 8px;font-size:14px"><input type="checkbox" id="nokasse"> Tæl ikke med i kassen (fx ting vi selv bruger)</label>
           <input id="cnote" class="search" placeholder="Note (valgfri)" maxlength="300">
           <button type="button" id="savebtn" data-save-cart></button>
         </section>
@@ -386,13 +385,11 @@
     async function saveCart() {
       const lines = cartLines();
       if (!lines.length) return say("Kurven er tom.");
-      const skip = byId("nokasse")?.checked;
       const note = (byId("cnote")?.value || "").replace(/[‹›]/g, "").trim();
-      if (skip && !note) return say("Skriv en note, hvorfor det ikke skal med i kassen.");
       const { error } = await db.rpc("register_cart", {
         p_type: cashType,
         p_items: lines.map(l => ({ id: l.i.id, qty: l.qty })),
-        p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + (note ? ` ‹note:${note}›` : "") + (skip ? " ‹kasse:nej›" : "") + ` ‹af:${nameOf(profile)}›`
+        p_desc: lines.map(l => `${l.qty}× ${l.i.name}`).join(", ") + (note ? ` ‹note:${note}›` : "") + ` ‹af:${nameOf(profile)}›`
       });
       if (error) return say(error.message);
       cart = {};
@@ -596,7 +593,6 @@
 
     $("#content").addEventListener("change", e => {
       const t = e.target;
-      if (t.id === "nokasse") { byId("cnote").placeholder = t.checked ? "Note – hvorfor tæller det ikke med i kassen? (påkrævet)" : "Note (valgfri)"; if (t.checked) byId("cnote").focus(); return; }
       if (t.dataset.qty) return setQty(t.dataset.qty, t.value);
       if (t.dataset.f) saveField(t);
     });
@@ -654,5 +650,5 @@
     // setTimeout undgår, at Supabase låser sig fast, når databasen kaldes inde i callbacket
     db.auth.onAuthStateChange((event, session) => setTimeout(() => start(session), 0));
   </script>
-</body> 
+</body>
 </html>
