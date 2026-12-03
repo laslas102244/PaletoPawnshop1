@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v19</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v20</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -280,7 +280,6 @@
         </section>
         <section class="card" id="cartCard"><b>Kurv</b><div id="cart" style="margin:6px 0 12px"></div>
           <div class="sumline"><span>Varer</span><span id="sum">0 kr</span></div>
-          <div class="pay"><b id="paylabel"></b><span id="paytotal" class="big">0 kr</span></div>
           <div id="jewelCard" style="margin:4px 0 16px;padding-top:14px;border-top:1px solid #eee">
             <div class="sumline"><span><b>Køb af smykker</b></span><span>Kunden får ${Math.round(JEWEL_PCT * 100)}%</span></div>
             <div style="padding:10px 0">
@@ -292,7 +291,7 @@
               <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
             </div>
           </div>
-          <div class="pay" style="border-top:2px solid #b8860b;margin-bottom:8px"><b id="grandlabel">Kunden betaler i alt</b><span id="grandtotal" class="big">0 kr</span></div>
+          <div class="pay" style="border-top:2px solid #b8860b;margin-bottom:8px"><b>Samlet pris <small id="grandlabel" class="muted" style="font-weight:400"></small></b><span id="grandtotal" class="big">0 kr</span></div>
           <button type="button" id="savebtn" data-save-cart></button>
         </section>
 ` +
@@ -311,16 +310,16 @@
       const jv = Number(byId("jval")?.value) || 0;
       const cust = Math.round(jv * JEWEL_PCT * 100) / 100;
       let label, amt;
-      if (cashType === "ud") { label = "Kunden får i alt"; amt = cartSum + cust; }
+      if (cashType === "ud") { label = "kunden får"; amt = cartSum + cust; }
       else {
         const net = cartSum - cust;
-        if (net < 0) { label = "Kunden får i alt"; amt = -net; } else { label = "Kunden betaler i alt"; amt = net; }
+        if (net < 0) { label = "kunden får"; amt = -net; } else { label = "kunden betaler"; amt = net; }
       }
       const gl = byId("grandlabel"), gt = byId("grandtotal");
       if (!gl || !gt) return;
-      gl.textContent = label;
+      gl.textContent = "(" + label + ")";
       gt.textContent = money(amt);
-      gt.style.color = label === "Kunden får i alt" ? "#b42318" : "#1a7f37";
+      gt.style.color = label === "kunden får" ? "#b42318" : "#1a7f37";
     }
 
     function updJewel() {
@@ -354,10 +353,8 @@
           <td><button type="button" class="danger sm" data-rm="${esc(l.i.id)}">✕</button></td></tr>`).join("")}</tbody></table>`
         : '<span class="muted">Klik på varer for at tilføje.</span>';
       byId("sum").textContent = money(total);
-      byId("paytotal").textContent = money(total);
       byId("savebtn").textContent = cashType === "ind" ? "Gennemfør salg" : "Gennemfør køb";
       updTotal();
-      byId("paylabel").textContent = cashType === "ind" ? "Samlet salg (penge ind)" : "Samlet køb (penge ud)";
       if (focusId) {
         const inp = byId("cart").querySelector(`input[data-qty="${CSS.escape(focusId)}"]`);
         if (inp) { inp.focus(); inp.select(); }
