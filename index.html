@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v17</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v18</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -292,6 +292,7 @@
               <div><small>Vores andel (${Math.round((1 - JEWEL_PCT) * 100)}%)</small><b id="jshop" style="color:#1a7f37;font-size:24px">0 kr</b></div>
             </div>
           </div>
+          <div class="pay" style="border-top:2px solid #b8860b;margin-bottom:8px"><b id="grandlabel">Kunden betaler i alt</b><span id="grandtotal" class="big">0 kr</span></div>
           <button type="button" id="savebtn" data-save-cart></button>
         </section>
 ` +
@@ -304,11 +305,30 @@
         ])));
     }
 
+    // Samlet total for kunden: varer + smykker
+    function updTotal() {
+      const cartSum = cartLines().reduce((s, l) => s + l.qty * priceOf(l.i), 0);
+      const jv = Number(byId("jval")?.value) || 0;
+      const cust = Math.round(jv * JEWEL_PCT * 100) / 100;
+      let label, amt;
+      if (cashType === "ud") { label = "Kunden får i alt"; amt = cartSum + cust; }
+      else {
+        const net = cartSum - cust;
+        if (net < 0) { label = "Kunden får i alt"; amt = -net; } else { label = "Kunden betaler i alt"; amt = net; }
+      }
+      const gl = byId("grandlabel"), gt = byId("grandtotal");
+      if (!gl || !gt) return;
+      gl.textContent = label;
+      gt.textContent = money(amt);
+      gt.style.color = label === "Kunden får i alt" ? "#b42318" : "#1a7f37";
+    }
+
     function updJewel() {
       const v = Number(byId("jval")?.value) || 0;
       const cust = Math.round(v * JEWEL_PCT * 100) / 100;
       byId("jcust").textContent = money(cust);
       byId("jshop").textContent = money(v - cust);
+      updTotal();
     }
 
     function drawTiles() {
@@ -336,6 +356,7 @@
       byId("sum").textContent = money(total);
       byId("paytotal").textContent = money(total);
       byId("savebtn").textContent = cashType === "ind" ? "Gennemfør salg" : "Gennemfør køb";
+      updTotal();
       byId("paylabel").textContent = cashType === "ind" ? "Samlet salg (penge ind)" : "Samlet køb (penge ud)";
       if (focusId) {
         const inp = byId("cart").querySelector(`input[data-qty="${CSS.escape(focusId)}"]`);
@@ -647,4 +668,3 @@
   </script>
 </body>
 </html>
- 
