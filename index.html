@@ -191,6 +191,14 @@
     const isJewel = e => /^Smykker/.test(e.description || "");
     const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
 
+    // Pawnshoppens andel af en smykkehandel = værdi − det kunden får (læses fra beskrivelsen)
+    const numDK = t => Number(String(t).replace(/\./g, "").replace(",", "."));
+    const jewelShare = e => {
+      const m = (e.description || "").match(/værdi\s+([\d.,]+)\s*kr.*?kunde\s+får\s+([\d.,]+)\s*kr/i);
+      if (m) return Math.round((numDK(m[1]) - numDK(m[2])) * 100) / 100;
+      const amt = Number(e.amount || 0); // reserve hvis beskrivelsen ikke kan læses
+      return e.type === "ud" ? amt / JEWEL_PCT * (1 - JEWEL_PCT) : amt;
+    };
     // Samler handler, der er gemt samtidigt af samme person (fx smykker + materialer), til én række
     const GROUP_MS = 15000;
     const signed = e => noKasse(e) ? 0 : (e.type === "ind" ? 1 : -1) * Number(e.amount || 0);
@@ -576,7 +584,7 @@
             const r = (per[byWho(e)] ||= { n: byWho(e), count: 0, ind: 0, ud: 0, jewel: 0, margin: 0 });
             const amt = Number(e.amount || 0);
             r.count++;
-            if (isJewel(e)) r.jewel += e.type === "ud" ? amt / JEWEL_PCT * (1 - JEWEL_PCT) : amt;
+            if (isJewel(e)) r.jewel += jewelShare(e);
             else if (e.type === "ind") { r.ind += amt; r.margin += profitOf(e); }
             else r.ud += amt;
           });
