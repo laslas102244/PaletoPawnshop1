@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v21</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v22</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -187,6 +187,7 @@
       }
       return Number(e.amount || 0) - cost;
     };
+    const typeOf = e => isJewel(e) ? '<span class="pos">Smykker</span>' : typeLabel(e.type);
     const isJewel = e => /^Smykker/.test(e.description || "");
     const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
 
@@ -309,7 +310,7 @@
         card("", table(["Tid", "Af", "Type", "Indhold"], entries.slice(0, 100).map(e => [
           dt(e.created_at),
           byWho(e),
-          { html: typeLabel(e.type) },
+          { html: typeOf(e) },
           { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
         ])));
     }
@@ -519,7 +520,7 @@
             card("Færdige handler", table(["Tid", "Af", "Type", "Varer", "Beløb"], shown.slice(0, 300).map(e => [
               dt(e.created_at),
               byWho(e),
-              { html: typeLabel(e.type) },
+              { html: typeOf(e) },
               { html: esc(descText(e)) + extra(e) },
               { html: `<span class="${noKasse(e) ? "muted" : e.type === "ind" ? "pos" : "neg"}">${e.type === "ind" ? "+" : "−"}${esc(money(e.amount))}</span>` }
             ])));
@@ -543,7 +544,7 @@
             const r = (per[byWho(e)] ||= { n: byWho(e), count: 0, ind: 0, ud: 0, jewel: 0, margin: 0 });
             const amt = Number(e.amount || 0);
             r.count++;
-            if (isJewel(e)) r.jewel += amt / JEWEL_PCT * (1 - JEWEL_PCT);
+            if (isJewel(e)) r.jewel += e.type === "ud" ? amt / JEWEL_PCT * (1 - JEWEL_PCT) : amt;
             else if (e.type === "ind") { r.ind += amt; r.margin += profitOf(e); }
             else r.ud += amt;
           });
