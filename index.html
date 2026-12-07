@@ -95,7 +95,7 @@
 
   <section id="app" class="hidden">
     <header class="topbar">
-      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v20</small></h1>
+      <h1>◆ Paleto <b>Pawnshop</b> <small style="font-weight:400;color:#98a2b3;font-size:11px">v21</small></h1>
       <div class="meta">
         <span><span id="stats"></span><span id="kasse" style="font-weight:700"></span></span>
         <span id="who"></span>
@@ -115,9 +115,9 @@
     const SUPABASE_KEY = "sb_publishable_t8llyFy-Y7RazSE8Os1ODQ_4iO91Kks";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const tabs = ["Ind/ud", "Handler", "Lager", "Ansatte"];
+    const tabs = ["Ind/ud", "Handler", "Statistik", "Lager", "Ansatte"];
     let me = null, profile = null, currentTab = "Ind/ud", startCounter = 0;
-    let stockCache = [], cart = {}, cashType = "ind", cat = "Alle", lcat = "Alle", hType = "alle";
+    let stockCache = [], cart = {}, cashType = "ind", cat = "Alle", lcat = "Alle", hType = "alle", sPeriod = "alle";
 
     // Varer: [navn, kategori, købspris, salgspris, B=Vi køber / S=Vi sælger]
     const SEED_ITEMS = [
@@ -178,6 +178,16 @@
     const must = r => { if (r.error) throw r.error; return r.data || []; };
     const list = (t, cols = "*", order = "created_at", asc = false) => db.from(t).select(cols).order(order, { ascending: asc });
     const JEWEL_PCT = 0.9; // kunden får 90% af, hvad vi får for smykkerne
+    // Fortjeneste på en handel: beløb minus varernes købspris (efter nuværende lagerpriser)
+    const profitOf = e => {
+      let cost = 0;
+      for (const x of descText(e).matchAll(/(\d+)×\s(.+?)(?=,\s\d+×\s|$)/g)) {
+        const it = stockCache.find(s => s.name === x[2].trim());
+        if (it) cost += Number(x[1]) * Number(it.buy_price || 0);
+      }
+      return Number(e.amount || 0) - cost;
+    };
+    const isJewel = e => /^Smykker/.test(e.description || "");
     const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
 
     function setStats(stock) {
@@ -250,7 +260,7 @@
       profile = data;
       say("");
       $("#who").textContent = `${nameOf(profile)} · ${isAdmin() ? "manager" : "ansat"}`;
-      $("#tabs").innerHTML = tabs.map(t => `<button type="button" data-tab="${esc(t)}" class="${t === currentTab ? "active" : ""}">${esc(t)}</button>`).join("");
+      $("#tabs").innerHTML = tabs.filter(t => t !== "Statistik" || isAdmin()).map(t => `<button type="button" data-tab="${esc(t)}" class="${t === currentTab ? "active" : ""}">${esc(t)}</button>`).join("");
       await showTab(currentTab);
     }
 
@@ -515,6 +525,42 @@
             ])));
         }
 
+        if (tab === "Statistik") {
+          if (!admin) throw new Error("Kun managers kan se statistik.");
+          const [entries, stock, ppl] = (await Promise.all([
+            db.from("cash_entries").select("*, stock_items(name)").order("created_at", { ascending: false }).limit(1000),
+            list("stock_items", "*", "name", true),
+            list("profiles", "id, full_name", "email", true)
+          ])).map(must);
+          people = Object.fromEntries(ppl.map(p => [p.id, nameOf(p)]));
+          stockCache = stock;
+          setStats(stock);
+          const span = { dag: 864e5, uge: 7 * 864e5, md: 30 * 864e5 }[sPeriod];
+          const now = Date.now();
+          const used = entries.filter(e => !noKasse(e) && (!span || now - new Date(e.created_at).getTime() <= span));
+          const per = {};
+          used.forEach(e => {
+            const r = (per[byWho(e)] ||= { n: byWho(e), count: 0, ind: 0, ud: 0, jewel: 0, margin: 0 });
+            const amt = Number(e.amount || 0);
+            r.count++;
+            if (isJewel(e)) r.jewel += amt / JEWEL_PCT * (1 - JEWEL_PCT);
+            else if (e.type === "ind") { r.ind += amt; r.margin += profitOf(e); }
+            else r.ud += amt;
+          });
+          const rows = Object.values(per).map(r => ({ ...r, total: r.margin + r.jewel })).sort((a, b) => b.total - a.total);
+          const sumOf = k => rows.reduce((s, r) => s + r[k], 0);
+          const r2 = v => Math.round(v * 100) / 100;
+          const col = v => `<b class="${v < 0 ? "neg" : "pos"}">${esc(money(r2(v)))}</b>`;
+          html =
+            card("", `<div class="chips" style="margin:0;padding:0">
+              ${[["alle", "Alt"], ["dag", "Seneste 24 timer"], ["uge", "7 dage"], ["md", "30 dage"]].map(([k, l]) => `<button type="button" class="chip${sPeriod === k ? " on" : ""}" data-sper="${k}">${l}</button>`).join("")}
+            </div>`) +
+            statCard([["Handler", String(sumOf("count")), "#172033"], ["Salg i alt", money(r2(sumOf("ind"))), "#1a7f37"], ["Smykke-andel", money(r2(sumOf("jewel"))), "#1a7f37"], ["Fortjeneste i alt", money(r2(sumOf("total"))), "#b8860b"]]) +
+            card("Hvad har hver person tjent?", table(["Navn", "Handler", "Salg", "Køb", "Smykke-andel", "Fortjeneste"], rows.map(r => [
+              r.n, String(r.count), money(r2(r.ind)), money(r2(r.ud)), money(r2(r.jewel)), { html: col(r.total) }
+            ]), true) + `<p class="note">Fortjeneste = salgsbeløb − varernes købspris (efter de nuværende priser i Lager) + vores ${Math.round((1 - JEWEL_PCT) * 100)}% af smykkerne. Køb tæller ikke som udgift her, da de bliver til lager. Handler uden for kassen tælles ikke med. Op til de seneste 1000 handler indgår.</p>`);
+        }
+
         if (tab === "Lager") {
           const stock = must(await list("stock_items", "*", "name", true));
           stockCache = stock;
@@ -631,6 +677,7 @@
         b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
         applyLagerFilter();
       }
+      if (ds.sper) { sPeriod = ds.sper; showTab("Statistik"); }
       if (ds.htype) { hType = ds.htype; showTab("Handler"); }
       if (ds.add) addToCart(ds.add, 1, true);
       if (ds.inc) addToCart(ds.inc, 1);
@@ -665,4 +712,3 @@
   </script>
 </body>
 </html>
- 
