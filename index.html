@@ -191,6 +191,35 @@
     const isJewel = e => /^Smykker/.test(e.description || "");
     const typeLabel = t => t === "ind" ? '<span class="pos">Salg</span>' : '<span class="neg">Køb</span>';
 
+    // Samler handler, der er gemt samtidigt af samme person (fx smykker + materialer), til én række
+    const GROUP_MS = 15000;
+    const signed = e => noKasse(e) ? 0 : (e.type === "ind" ? 1 : -1) * Number(e.amount || 0);
+    function groupTrades(entries) {
+      const groups = [];
+      for (const e of entries) { // entries er sorteret nyeste først
+        const g = groups[groups.length - 1];
+        if (g && byWho(g.list[0]) === byWho(e) &&
+            Math.abs(new Date(g.list[g.list.length - 1].created_at) - new Date(e.created_at)) <= GROUP_MS) g.list.push(e);
+        else groups.push({ list: [e] });
+      }
+      return groups.map(g => ({
+        list: g.list,
+        first: g.list[0],
+        net: g.list.reduce((s, e) => s + signed(e), 0),
+        allOff: g.list.every(noKasse),
+        types: new Set(g.list.map(e => e.type))
+      }));
+    }
+    const groupType = g => g.list.length > 1 ? '<span class="pos">Samlet handel</span>' : typeOf(g.first);
+    const groupDesc = g => g.list.length > 1
+      ? g.list.slice().reverse().map(e => `<div>${esc(descText(e))}${extra(e)}</div>`).join("")
+      : esc(descText(g.first)) + extra(g.first);
+    const groupAmount = g => {
+      const sign = g.net < 0 ? "−" : "+";
+      const cls = g.allOff ? "muted" : g.net < 0 ? "neg" : "pos";
+      return `<span class="${cls}">${sign}${esc(money(Math.abs(Math.round(g.net * 100) / 100)))}</span>`;
+    };
+
     function setStats(stock) {
       $("#stats").textContent = `${stock.length} varer · lagerværdi ${money(stock.reduce((s, i) => s + value(i), 0))}`;
     }
@@ -307,11 +336,13 @@
         </section>
 ` +
         statCard([["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
-        card("", table(["Tid", "Af", "Type", "Indhold"], entries.slice(0, 100).map(e => [
-          dt(e.created_at),
-          byWho(e),
-          { html: typeOf(e) },
-          { html: esc(`${descText(e)} → ${money(e.amount)}`) + extra(e) }
+        card("", table(["Tid", "Af", "Type", "Indhold"], groupTrades(entries).slice(0, 100).map(g => [
+          dt(g.first.created_at),
+          byWho(g.first),
+          { html: groupType(g) },
+          { html: g.list.length > 1
+              ? groupDesc(g) + `<div><b>Samlet: ${groupAmount(g)}</b></div>`
+              : esc(`${descText(g.first)} → ${money(g.first.amount)}`) + extra(g.first) }
         ])));
     }
 
@@ -509,20 +540,21 @@
           ])).map(must);
           people = Object.fromEntries(ppl.map(p => [p.id, nameOf(p)]));
           setStats(stock);
-          const shown = hType === "alle" ? entries : entries.filter(e => e.type === hType);
+          const allGroups = groupTrades(entries);
+          const shown = hType === "alle" ? allGroups : allGroups.filter(g => g.types.has(hType));
           const sum = t => entries.filter(e => e.type === t && !noKasse(e)).reduce((s, e) => s + Number(e.amount || 0), 0);
           const inn = sum("ind"), ud = sum("ud");
           html =
             card("", `<div class="chips" style="margin:0;padding:0">
               ${[["alle", "Alle"], ["ind", "Salg"], ["ud", "Køb"]].map(([k, l]) => `<button type="button" class="chip${hType === k ? " on" : ""}" data-htype="${k}">${l}</button>`).join("")}
             </div>`) +
-            statCard([["Handler", String(entries.length), "#172033"], ["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
-            card("Færdige handler", table(["Tid", "Af", "Type", "Varer", "Beløb"], shown.slice(0, 300).map(e => [
-              dt(e.created_at),
-              byWho(e),
-              { html: typeOf(e) },
-              { html: esc(descText(e)) + extra(e) },
-              { html: `<span class="${noKasse(e) ? "muted" : e.type === "ind" ? "pos" : "neg"}">${e.type === "ind" ? "+" : "−"}${esc(money(e.amount))}</span>` }
+            statCard([["Handler", String(allGroups.length), "#172033"], ["Salg i alt", money(inn), "#1a7f37"], ["Køb i alt", money(ud), "#b42318"], ["Saldo", money(inn - ud), "#b8860b"]]) +
+            card("Færdige handler", table(["Tid", "Af", "Type", "Varer", "Beløb"], shown.slice(0, 300).map(g => [
+              dt(g.first.created_at),
+              byWho(g.first),
+              { html: groupType(g) },
+              { html: groupDesc(g) },
+              { html: groupAmount(g) }
             ])));
         }
 
